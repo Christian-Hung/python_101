@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>生态系统模拟 - p5.js</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.7.0/p5.js"></script>
+    <style>
+        body {
+            margin: 0;
+            padding: 20px;
+            background-color: #1a1a1a;
+            color: #fff;
+            font-family: Arial, sans-serif;
+        }
+        #canvas-container {
+            display: flex;
+            justify-content: center;
+        }
+        #info {
+            max-width: 800px;
+            margin: 20px auto;
+            padding: 15px;
+            background-color: #2a2a2a;
+            border-radius: 8px;
+        }
+        .stat {
+            display: inline-block;
+            margin: 5px 15px;
+        }
+    </style>
+</head>
+<body>
+    <div id="info">
+        <h2>生态系统模拟</h2>
+        <div>
+            <span class="stat">草的数量: <span id="grass-count">0</span></span>
+            <span class="stat">食草动物: <span id="herbivore-count">0</span></span>
+            <span class="stat">食肉动物: <span id="carnivore-count">0</span></span>
+            <span class="stat">世代: <span id="generation">0</span></span>
+        </div>
+    </div>
+    <div id="canvas-container"></div>
+
+    <script>
+        // 生态系统参数
+        const GRASS_SPAWN_RATE = 0.005; // 草的生长率
+        const GRASS_ENERGY = 50; // 草提供的能量
+        const HERBIVORE_INITIAL_COUNT = 10;
+        const CARNIVORE_INITIAL_COUNT = 5;
+        const MAX_ENERGY = 200;
+        const REPRODUCTION_ENERGY = 150;
+
+        // 实体类
+        class Grass {
+            constructor(x, y) {
+                this.x = x;
+                this.y = y;
+                this.energy = GRASS_ENERGY;
+                this.grown = false;
+                this.growthTime = 0;
+            }
+
+            grow() {
+                this.growthTime++;
+                if (this.growthTime > 60 && !this.grown) {
+                    this.grown = true;
+                }
+            }
+
+            display() {
+                if (this.grown) {
+                    push();
+                    fill(34, 139, 34); // 绿色
+                    noStroke();
+                    ellipse(this.x, this.y, 8, 8);
+                    pop();
+                }
+            }
+
+            isGrown() {
+                return this.grown;
+            }
+
+            eaten() {
+                this.grown = false;
+                this.growthTime = 0;
+                return this.energy;
+            }
+        }
+
+        class Herbivore {
+            constructor(x, y, dna = null) {
+                this.x = x || random(width);
+                this.y = y || random(height);
+                this.velocity = p5.Vector.random2D();
+                this.velocity.setMag(random(1, 3));
+                this.energy = random(80, 120);
+                this.maxSpeed = dna ? dna.maxSpeed : random(2, 4);
+                this.size = dna ? dna.size : random(8, 12);
+                this.reproductionRate = dna ? dna.reproductionRate : random(0.001, 0.005);
+                this.age = 0;
+                this.maxAge = random(800, 1200);
+            }
+
+            update() {
+                this.x += this.velocity.x;
+                this.y += this.velocity.y;
+                
+                // 边界反弹
+                if (this.x < 0 || this.x > width) this.velocity.x *= -1;
+                if (this.y < 0 || this.y > height) this.velocity.y *= -1;
+                
+                this.x = constrain(this.x, 0, width);
+                this.y = constrain(this.y, 0, height);
+                
+                // 能量消耗
+                this.energy -= 0.1;
+                this.age++;
+            }
+
+            eat(grasses) {
+                for (let grass of grasses) {
+                    if (grass.isGrown()) {
+                        let d = dist(this.x, this.y, grass.x, grass.y);
+                        if (d < 20) {
+                            this.energy += grass.eaten();
+                            this.energy = min(this.energy, MAX_ENERGY);
+                            return true;
+                        }
+                    }
+                }
+                return false;
+            }
+
+            reproduce() {
+                if (this.energy > REPRODUCTION_ENERGY && random() < this.reproductionRate) {
+                    this.energy /= 2;
+                    let child = new Herbivore(this.x, this.y, {
+                        maxSpeed: this.maxSpeed + random(-0.5, 0.5),
+                        size: this.size + random(-1, 1),
+                        reproductionRate: this.reproductionRate + random(-0.001, 0.001)
+                    });
+                    // 限制变异范围
+                    child.maxSpeed = constrain(child.maxSpeed, 1, 5);
+                    child.size = constrain(child.size, 5, 15);
+                    child.reproductionRate = constrain(child.reproductionRate, 0, 0.01);
+                    return child;
+                }
+                return null;
+            }
+
+            display() {
+                push();
+                fill(100, 200, 100); // 绿色食草动物
+                stroke(50, 150, 50);
+                strokeWeight(2);
+                ellipse(this.x, this.y, this.size, this.size);
+                // 方向指示
+                push();
+                translate(this.x, this.y);
+                rotate(this.velocity.heading());
+                fill(50, 150, 50);
+                triangle(0, 0, this.size, 0, this.size/2, -this.size/2);
+                pop();
+                pop();
+            }
+
+            isDead() {
+                return this.energy <= 0 || this.age > this.maxAge;
+            }
+
+            getDNA() {
+                return {
+                    maxSpeed: this.maxSpeed,
+                    size: this.size,
+                    reproductionRate: this.reproductionRate
+                };
+            }
+        }
+
+        class Carnivore {
+            constructor(x, y, dna = null) {
+                this.x = x || random(width);
+                this.y = y || random(height);
+                this.velocity = p5.Vector.random2D();
+                this.velocity.setMag(random(2, 4));
+                this.energy = random(100, 150);
+                this.maxSpeed = dna ? dna.maxSpeed : random(3, 5);
+                this.size = dna ? dna.size : random(10, 16);
+                this.reproductionRate = dna ? dna.reproductionRate : random(0.0005, 0.002);
+                this.age = 0;
+                this.maxAge = random(1000, 1500);
+                this.huntRange = 100;
+            }
+
+            update() {
+                this.x += this.velocity.x;
+                this.y += this.velocity.y;
+                
+                // 边界反弹
+                if (this.x < 0 || this.x > width) this.velocity.x *= -1;
+                if (this.y < 0 || this.y > height) this.velocity.y *= -1;
+                
+                this.x = constrain(this.x, 0, width);
+                this.y = constrain(this.y, 0, height);
+                
+                // 能量消耗
+                this.energy -= 0.15;
+                this.age++;
+            }
+
+            hunt(herbivores) {
+                let nearest = null;
+                let nearestDist = this.huntRange;
+                
+                for (let herbivore of herbivores) {
+                    let d = dist(this.x, this.y, herbivore.x, herbivore.y);
+                    if (d < nearestDist) {
+                        nearestDist = d;
+                        nearest = herbivore;
+                    }
+                }
+                
+                if (nearest) {
+                    // 向最近的食草动物移动
+                    let dir = createVector(nearest.x - this.x, nearest.y - this.y);
+                    dir.normalize();
+                    dir.mult(0.3);
+                    this.velocity.lerp(dir.mult(this.maxSpeed), 0.1);
+                    this.velocity.limit(this.maxSpeed);
+                    
+                    // 如果足够近，吃掉
+                    if (nearestDist < this.size / 2 + nearest.size / 2) {
+                        this.energy += 80;
+                        this.energy = min(this.energy, MAX_ENERGY);
+                        return nearest; // 返回被吃掉的食草动物
+                    }
+                } else {
+                    // 随机游走
+                    this.velocity.add(p5.Vector.random2D().mult(0.1));
+                    this.velocity.limit(this.maxSpeed);
+                }
+                
+                return null;
+            }
+
+            reproduce() {
+                if (this.energy > REPRODUCTION_ENERGY && random() < this.reproductionRate) {
+                    this.energy /= 2;
+                    let child = new Carnivore(this.x, this.y, {
+                        maxSpeed: this.maxSpeed + random(-0.5, 0.5),
+                        size: this.size + random(-1, 1),
+                        reproductionRate: this.reproductionRate + random(-0.0005, 0.0005)
+                    });
+                    child.maxSpeed = constrain(child.maxSpeed, 2, 6);
+                    child.size = constrain(child.size, 8, 20);
+                    child.reproductionRate = constrain(child.reproductionRate, 0, 0.005);
+                    return child;
+                }
+                return null;
+            }
+
+            display() {
+                push();
+                fill(200, 50, 50); // 红色食肉动物
+                stroke(150, 0, 0);
+                strokeWeight(2);
+                ellipse(this.x, this.y, this.size, this.size);
+                // 方向指示
+                push();
+                translate(this.x, this.y);
+                rotate(this.velocity.heading());
+                fill(150, 0, 0);
+                triangle(0, 0, this.size, 0, this.size/2, -this.size/2);
+                pop();
+                pop();
+            }
+
+            isDead() {
+                return this.energy <= 0 || this.age > this.maxAge;
+            }
+        }
+
+        // 全局变量
+        let grasses = [];
+        let herbivores = [];
+        let carnivores = [];
+        let generation = 0;
+
+        function setup() {
+            let canvas = createCanvas(1000, 700);
+            canvas.parent('canvas-container');
+            
+            // 初始化草
+            for (let i = 0; i < 300; i++) {
+                grasses.push(new Grass(random(width), random(height)));
+            }
+            
+            // 初始化食草动物
+            for (let i = 0; i < HERBIVORE_INITIAL_COUNT; i++) {
+                herbivores.push(new Herbivore());
+            }
+            
+            // 初始化食肉动物
+            for (let i = 0; i < CARNIVORE_INITIAL_COUNT; i++) {
+                carnivores.push(new Carnivore());
+            }
+        }
+
+        function draw() {
+            background(20, 30, 20); // 深绿色背景
+            
+            // 更新和显示草
+            for (let grass of grasses) {
+                grass.grow();
+                grass.display();
+            }
+            
+            // 随机生成新草
+            if (random() < GRASS_SPAWN_RATE && grasses.length < 500) {
+                grasses.push(new Grass(random(width), random(height)));
+            }
+            
+            // 更新食草动物
+            let newHerbivores = [];
+            let deadHerbivores = [];
+            
+            for (let herbivore of herbivores) {
+                herbivore.update();
+                
+                // 寻找并吃草
+                herbivore.eat(grasses);
+                
+                // 繁殖
+                let child = herbivore.reproduce();
+                if (child) {
+                    newHerbivores.push(child);
+                }
+                
+                // 检查死亡
+                if (herbivore.isDead()) {
+                    deadHerbivores.push(herbivore);
+                } else {
+                    herbivore.display();
+                }
+            }
+            
+            // 移除死亡的食草动物，添加新生的
+            for (let dead of deadHerbivores) {
+                let index = herbivores.indexOf(dead);
+                herbivores.splice(index, 1);
+            }
+            herbivores = herbivores.concat(newHerbivores);
+            
+            // 更新食肉动物
+            let newCarnivores = [];
+            let deadCarnivores = [];
+            
+            for (let carnivore of carnivores) {
+                carnivore.update();
+                
+                // 捕猎
+                let hunted = carnivore.hunt(herbivores);
+                if (hunted) {
+                    let index = herbivores.indexOf(hunted);
+                    herbivores.splice(index, 1);
+                }
+                
+                // 繁殖
+                let child = carnivore.reproduce();
+                if (child) {
+                    newCarnivores.push(child);
+                }
+                
+                // 检查死亡
+                if (carnivore.isDead()) {
+                    deadCarnivores.push(carnivore);
+                } else {
+                    carnivore.display();
+                }
+            }
+            
+            // 移除死亡的食肉动物，添加新生的
+            for (let dead of deadCarnivores) {
+                let index = carnivores.indexOf(dead);
+                carnivores.splice(index, 1);
+            }
+            carnivores = carnivores.concat(newCarnivores);
+            
+            // 更新统计信息
+            updateStats();
+            
+            // 如果种群灭绝，重新初始化
+            if (herbivores.length === 0 && carnivores.length === 0) {
+                generation++;
+                for (let i = 0; i < HERBIVORE_INITIAL_COUNT; i++) {
+                    herbivores.push(new Herbivore());
+                }
+                for (let i = 0; i < CARNIVORE_INITIAL_COUNT; i++) {
+                    carnivores.push(new Carnivore());
+                }
+            }
+            
+            // 如果只有食肉动物，它们会饿死，然后重新开始
+            if (herbivores.length === 0 && carnivores.length > 0) {
+                // 食肉动物会因为没有食物而逐渐死亡
+            }
+        }
+
+        function updateStats() {
+            let grassCount = 0;
+            for (let grass of grasses) {
+                if (grass.isGrown()) grassCount++;
+            }
+            document.getElementById('grass-count').textContent = grassCount;
+            document.getElementById('herbivore-count').textContent = herbivores.length;
+            document.getElementById('carnivore-count').textContent = carnivores.length;
+            document.getElementById('generation').textContent = generation;
+        }
+
+        // 点击鼠标添加食草动物
+        function mousePressed() {
+            herbivores.push(new Herbivore(mouseX, mouseY));
+        }
+    </script>
+</body>
+</html>

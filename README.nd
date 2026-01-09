@@ -1,0 +1,260 @@
+# 技术知识点总结
+
+## 11.11 - 基础API调用
+**********************************************************************
+
+**项目概述**：调用智谱AI（GLM）API的Python示例程序
+
+**核心知识点**：
+- HTTP请求：`requests.post(url, headers=headers, json=data)`
+- JSON处理：`response.json()` 解析响应，`json` 参数自动序列化
+- 函数定义：`def call_zhipu_api(messages, model="glm-4.6")` 默认参数
+- 数据结构：消息格式 `{"role": "user", "content": "..."}`
+- 错误处理：`if response.status_code == 200` 状态码检查
+- 数据提取：`result['choices'][0]['message']['content']` 嵌套访问
+
+**使用示例**：
+```python
+messages = [{"role": "user", "content": "你好"}]
+result = call_zhipu_api(messages)
+print(result['choices'][0]['message']['content'])
+```
+
+**注意事项**：API密钥使用环境变量，不要硬编码
+
+---
+
+## 11.18 - 交互式循环
+**********************************************************************
+
+**核心知识点**：
+- `while True:` 无限循环，使用 `break` 退出
+- `input("提示信息")` 获取用户输入
+- `if user_input in ['再见']:` 条件判断退出
+
+**执行流程**：循环获取输入 → 判断退出条件 → 调用API → 打印结果
+
+---
+
+## 11.25 - murder_game.py 推理游戏
+**********************************************************************
+
+**项目概述**：基于AI的推理游戏，通过询问找出凶手
+
+**核心知识点**：
+- **随机数**：`random.choice(suspects)` 随机选择
+- **字符串操作**：
+  - `"字符串" * 数字` 重复字符串
+  - `f"""多行字符串{变量}"""` 多行f-string
+  - `', '.join(列表)` 连接列表元素
+  - `"子串" in 字符串` 包含检查
+- **列表操作**：
+  - `列表.append(元素)` 追加元素
+  - `for 变量 in 列表:` 遍历，`break` 退出
+- **字典嵌套访问**：`result['choices'][0]['message']['content']`
+- **控制流**：
+  - `while True:` 无限循环
+  - `if-else` 条件判断
+  - `break` 退出循环，`continue` 跳过本次
+  - `not` 逻辑非运算符
+- **变量操作**：`round_count += 1` 递增
+- **内置函数**：
+  - `input()` 获取输入
+  - `print()` 输出
+  - `any(可迭代对象)` 检查是否有True
+- **生成器表达式**：`any(qw in user_input for qw in question_words)`
+
+**执行流程**：初始化游戏 → 随机选凶手 → 循环询问 → 判断指控 → 结束游戏
+
+---
+
+## 11.25 - 1125.py 外部记忆系统
+**********************************************************************
+
+**项目概述**：外部记忆 + 角色扮演对话，对话历史持久化到JSON文件
+
+**核心知识点**：
+- **文件操作**：
+  - `os.path.exists(path)` 检查文件存在
+  - `with open(file, 'r', encoding='utf-8') as f:` 上下文管理器
+  - `json.load(f)` 读取JSON，`json.dump(data, f, ensure_ascii=False, indent=2)` 写入
+- **字典安全访问**：`data.get('history', [])` 提供默认值
+- **字符串拼接**：`role_system + "\n\n" + break_message`
+- **列表切片**：`conversation_history[1:]` 跳过第一个元素
+- **异常处理**：`try-except` 包裹文件操作，`KeyboardInterrupt` 处理Ctrl+C
+
+**执行流程**：加载记忆 → 初始化对话 → 循环对话 → 保存记忆 → 退出保存
+
+---
+
+## 11.26 - 1126.py 初始记忆系统
+**********************************************************************
+
+**项目概述**：初始记忆系统 + 角色扮演，加载外部JSON记忆文件
+
+**核心知识点**：
+- **路径操作**：`os.path.join(路径1, 路径2)` 跨平台拼接
+- **类型检查**：`isinstance(data, list)` 检查数据类型
+- **列表推导式**：`[item.get('content', '') for item in data if isinstance(item, dict) and item.get('content')]`
+- **字典get方法**：`role_personality.get(role_name, "默认值")`
+- **条件表达式**：`len(data) if isinstance(data, list) else 1`
+- **字符串方法**：
+  - `strip()` 去除首尾空白
+  - `'\n'.join(列表)` 用分隔符连接
+- **多行字符串**：`f"""...{变量}..."""` f-string与三引号结合
+- **列表构建模式**：先创建空列表 → `append()` 添加 → `join()` 连接
+- **错误处理**：先检查文件存在，再try-except读取
+
+**执行流程**：加载角色记忆 → 整合人格设定 → 初始化对话 → 循环对话
+
+---
+
+## 11.27 - 1127.py Streamlit Web界面
+**********************************************************************
+
+**项目概述**：Streamlit Web界面 + 初始记忆系统 + 角色扮演
+
+**核心知识点**：
+- **页面配置**：`st.set_page_config(page_title=..., page_icon=..., layout=...)` 必须在最前
+- **Session State**：`st.session_state` 保持状态，`"key" not in st.session_state` 初始化
+- **UI组件**：
+  - `st.title()` 标题，`st.markdown("---")` 分隔线
+  - `with st.sidebar:` 侧边栏
+  - `st.selectbox(标签, 选项, index=默认)` 下拉框
+  - `st.button(标签)` 按钮，`st.info()` 信息提示
+- **聊天组件**：
+  - `st.chat_input(占位符)` 聊天输入框
+  - `with st.chat_message("user"):` 聊天消息
+  - `with st.spinner("提示"):` 加载动画
+- **流程控制**：
+  - `st.rerun()` 重新运行脚本
+  - `st.stop()` 停止执行
+- **条件初始化**：`if not st.session_state.initialized:` 只初始化一次
+- **列表切片**：`conversation_history[1:]` 跳过系统消息
+- **字符串方法链**：`strip().replace(" ", "").replace("！", "")`
+- **异常处理**：`try-except` 捕获异常，`st.error()` 显示错误
+
+**执行流程**：页面配置 → 初始化状态 → UI布局 → 条件初始化 → 显示历史 → 用户交互 → 状态管理
+
+---
+
+## 12.2 - 122_1 代码解耦
+**********************************************************************
+
+**项目概述**：模块化设计和代码解耦，将程序分解为独立模块
+
+**核心概念**：
+- **代码解耦**：按功能分离模块，最小化依赖关系
+- **解耦好处**：可维护性、可测试性、可扩展性、可读性、可复用性
+
+**模块结构**：
+```
+122_1/
+├── main.py      # 主程序入口
+├── api.py       # API调用层（独立）
+├── chat.py      # 对话逻辑层
+├── logic.py     # 业务规则层（独立）
+└── roles.py     # 角色配置层（独立）
+```
+
+**模块职责**：
+- `api.py`：只负责API调用，封装HTTP请求细节
+- `roles.py`：角色配置管理，使用字典存储，`dict.get()` 提供默认值
+- `logic.py`：业务规则判断（退出判断），纯函数易于测试
+- `chat.py`：协调对话流程，依赖注入通过参数传入
+- `main.py`：程序流程控制，组合各模块
+
+**设计原则**：
+- **单一职责**：每个模块只负责一个功能
+- **开放-封闭**：对扩展开放，对修改封闭
+- **依赖倒置**：通过函数接口而非实现细节
+- **接口隔离**：只导入需要的函数
+
+**数据传递**：
+- 通过参数传递依赖（依赖注入）
+- 通过返回值返回结果（纯函数）
+
+**错误处理**：
+- 模块内部处理错误，通过异常向上传播
+- 主程序统一处理异常，显示友好错误信息
+
+**代码复用**：
+- 函数级别：通用功能封装成函数
+- 模块级别：整个模块可在其他项目复用
+
+**对比**：
+- 解耦前：所有代码在一个文件，职责不清，难以维护
+- 解耦后：模块化设计，职责明确，易于测试和维护
+
+---
+
+## 12.9 - 129_pack Streamlit + JSONBin
+**********************************************************************
+
+**项目概述**：Streamlit Web界面 + JSONBin云存储 + Unity集成
+
+**核心知识点**：
+- **路径操作**：
+  - `os.path.dirname(__file__)` 获取当前文件目录
+  - `os.path.isfile(路径)` 检查是否为文件
+- **条件导入**：`try-except` 处理可选依赖，提供降级方案
+- **Streamlit Secrets**：`st.secrets.get("KEY", "默认值")` 安全获取配置
+- **HTTP请求进阶**：
+  - `timeout=30` 设置超时
+  - `response.encoding = 'utf-8'` 设置编码
+  - `requests.put()` PUT请求更新资源
+- **日期时间**：`datetime.now().isoformat()` ISO格式时间戳
+- **查询参数**：`st.query_params.get("poll")` URL查询参数
+- **异常处理**：静默处理非关键操作，打印关键错误
+- **字典操作**：`response.json().get("record", {})` 安全获取嵌套字典
+- **模块化设计**：UI层 → 业务层 → 数据层分层架构
+
+**JSONBin集成**：
+```python
+# 保存
+data = {"text": text, "timestamp": datetime.now().isoformat(), "read": False}
+requests.put(JSONBIN_URL, json=data, headers={...})
+
+# 读取
+data = response.json().get("record", {})
+if not data.get("read", False):
+    data["read"] = True
+    requests.put(JSONBIN_URL, json=data, headers={...})
+```
+
+**执行流程**：初始化 → 用户交互 → Unity轮询 → 状态管理
+
+---
+
+## Unity 与 Python 集成
+**********************************************************************
+
+**项目概述**：Python后端与Unity客户端通过JSONBin.io实现跨平台数据同步
+
+**数据流向**：
+```
+Python后端 → save_latest_reply() → JSONBin.io → Unity轮询 → get_latest_reply() → Unity客户端
+```
+
+**核心知识点**：
+- **云存储中间层**：JSONBin.io作为数据中转站，解耦Python和Unity
+- **数据结构**：`{"text": "...", "timestamp": "...", "read": False}`
+- **时间戳标识**：`datetime.now().isoformat()` ISO格式唯一标识消息
+- **状态标记**：`read` 字段标记是否已读，避免重复处理
+- **轮询机制**：
+  - Python端：`st.query_params.get("poll") == "true"` URL参数触发
+  - Unity端：每2秒轮询一次，检查新数据
+- **时间戳比较**：Unity比较时间戳判断是否为新消息
+- **错误处理**：静默失败，返回False不中断主流程
+
+**架构优势**：
+- 解耦设计：Python和Unity不直接依赖
+- 跨平台兼容：JSON通用数据格式
+- 实时性：轮询机制保证及时同步
+- 可扩展性：易于添加新客户端
+
+**注意事项**：
+- API密钥安全：使用环境变量或配置文件
+- 轮询频率：建议2-5秒间隔
+- 数据一致性：使用时间戳确保唯一性
+- 错误处理：网络异常时要有重试机制
